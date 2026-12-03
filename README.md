@@ -2,7 +2,7 @@
 
 API de backend para o produtor rural controlar os lotes de plantio, registrar o que foi colhido e vender a produção para compradores, sem vender mais do que colheu e sem fugir do preço combinado.
 
-Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1: arquitetura do backend.**
+Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **Etapa 2: continuação da API da Nota 2 com a carta-desafio sorteada, C5 📦 Arca (rodar a aplicação com Docker).** Veja como ela foi implementada em [Carta-desafio: C5 📦 Arca](#carta-desafio-c5--arca).
 
 ## Índice
 
@@ -13,6 +13,7 @@ Projeto Final da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1
 - [Entidades](#entidades)
 - [Rotas](#rotas)
 - [Como executar](#como-executar)
+- [Carta-desafio: C5 Arca](#carta-desafio-c5--arca)
 - [Situação do projeto](#situação-do-projeto)
 - [Documentação](#documentação)
 
@@ -56,6 +57,7 @@ Muitos produtores rurais controlam os lotes, as colheitas e as vendas em caderno
 | Banco de dados | PostgreSQL 16, em Docker |
 | Migrations | Flyway |
 | Documentação da API | springdoc-openapi (Swagger UI) |
+| Infraestrutura (carta C5) | Docker (Dockerfile multi-stage) e Docker Compose (API + banco) |
 
 ## Arquitetura
 
@@ -68,7 +70,7 @@ A API é organizada em camadas. Uma requisição entra pelo Controller, passa pe
 | Lote | `V1__criar_lotes.sql`, pronta | `Lote`, pronta | `LoteRepository`, pronto | `LoteRequestDTO`, `LoteResponseDTO`, prontos | `LoteMapper`, implementado | `LoteService`, implementado | `LoteController`, implementado |
 | Insumo | `V2__criar_insumos.sql`, pronta | `Insumo`, pronta | `InsumoRepository`, pronto | `InsumoRequestDTO`, `InsumoResponseDTO`, prontos | `InsumoMapper`, implementado | `InsumoService`, implementado | `InsumoController`, implementado |
 | Comprador | `V3__criar_compradores.sql`, pronta | `Comprador`, pronta | `CompradorRepository`, pronto | `CompradorRequestDTO`, `CompradorResponseDTO`, prontos | `CompradorMapper`, implementado | `CompradorService`, implementado | `CompradorController`, implementado |
-| Colheita | `V4__criar_colheitas.sql`, pronta | `Colheita`, pronta | `ColheitaRepository`, pronto | `ColheitaRequestDTO`, `ColheitaResponseDTO`, prontos | `ColheitaMapper`, implementado | `ColheitaService`, implementado (RN01) | `ColheitaController`, implementado |
+| Colheita | `V4__criar_colheitas.sql` e `V6__adicionar_planta_as_colheitas.sql`, prontas | `Colheita`, pronta | `ColheitaRepository`, pronto | `ColheitaRequestDTO`, `ColheitaResponseDTO`, prontos | `ColheitaMapper`, implementado | `ColheitaService`, implementado (RN01) | `ColheitaController`, implementado |
 | Venda | `V5__criar_vendas.sql`, pronta | `Venda`, pronta | `VendaRepository`, pronto | `VendaRequestDTO`, `VendaResponseDTO`, prontos | `VendaMapper`, implementado | `VendaService`, implementado (RN02 e RN03) | `VendaController`, implementado |
 
 Também fazem parte do projeto, vindas do template: `ApiExceptionHandler`, `ErroDTO`, `CampoErroDTO`, `RecursoNaoEncontradoException`, `RegraDeNegocioException` e `OpenApiConfig`. Cada entidade tem a sua exceção de "não encontrado", em `service/`: `LoteNaoEncontradoException`, `InsumoNaoEncontradoException`, `CompradorNaoEncontradoException`, `ColheitaNaoEncontradaException` e `VendaNaoEncontradaException`.
@@ -80,7 +82,7 @@ Também fazem parte do projeto, vindas do template: `ApiExceptionHandler`, `Erro
 | Lote | Um talhão: área onde uma planta é cultivada | Recebe várias colheitas |
 | Insumo | Adubo, semente ou outro material, com a quantidade em estoque | Não se liga a outra entidade |
 | Comprador | Quem compra a produção, com o preço combinado para uma planta | Faz várias vendas |
-| Colheita | Quantidade de sacas colhida de um lote | Pertence a um lote |
+| Colheita | Quantidade de sacas colhida de um lote, com a planta colhida | Pertence a um lote |
 | Venda | Venda de uma planta para um comprador, com quantidade, preço e data | Pertence a um comprador |
 
 Atributos, tipos e o diagrama das tabelas estão em [docs/modelo-de-dominio.md](docs/modelo-de-dominio.md).
@@ -115,7 +117,8 @@ Content-Type: application/json
 
 {
   "loteId": 1,
-  "quantidade": 800
+  "quantidade": 800,
+  "planta": "Soja"
 }
 ```
 
@@ -125,7 +128,8 @@ Resposta, `201 Created`:
 {
   "id": 1,
   "loteId": 1,
-  "quantidade": 800
+  "quantidade": 800,
+  "planta": "Soja"
 }
 ```
 
@@ -152,7 +156,7 @@ Não há rotas planejadas que ainda não respondam. Todas as rotas do contrato f
 
 | Recurso | O que vai fazer |
 |---|---|
-| Nenhum | `PUT` e `DELETE` ficaram fora do escopo desta etapa |
+| Nenhum | `PUT` e `DELETE` ficaram fora do escopo do projeto |
 
 O contrato completo, com todas as rotas e os DTOs, está em [docs/contrato-da-api.md](docs/contrato-da-api.md).
 
@@ -189,6 +193,16 @@ Para ver as regras barrando um pedido, siga esta ordem: cadastre um lote (`POST 
 
 Depois de mudar o código, rode `docker compose up -d --build` de novo para recompilar a API. Para parar: `docker compose down` (os dados do banco ficam guardados). Para apagar o banco e rodar as migrations do zero: `docker compose down -v` e suba de novo.
 
+## Carta-desafio: C5 📦 Arca
+
+A equipe sorteou a carta **C5 – Arca (Aula 16, Infraestrutura)**: rodar a aplicação com Docker. Ela foi implementada assim:
+
+| Critério da carta | Como foi atendido |
+|---|---|
+| Um Dockerfile que compila e roda a aplicação Spring Boot | O [Dockerfile](Dockerfile) tem duas etapas. A etapa `build` usa a imagem `maven:3.9-eclipse-temurin-25` e gera o jar com `mvn package`. A etapa final usa só `eclipse-temurin:25-jre`, copia o jar e roda `java -jar app.jar` na porta 8080. A imagem final não leva Maven nem código-fonte. |
+| O `docker-compose.yml` sobe a aplicação junto com o banco | O [docker-compose.yml](docker-compose.yml) declara dois serviços: `postgres` (PostgreSQL 16, com volume para os dados e healthcheck com `pg_isready`) e `api` (montada pelo Dockerfile). A API só sobe depois que o banco responde ao healthcheck (`depends_on: condition: service_healthy`) e se conecta a ele pelo host `postgres` da rede do Compose (`SPRING_DATASOURCE_URL`). |
+| `docker compose up` sobe o sistema completo, sem passos extras | Não precisa ter Java nem Maven instalados nem criar o banco à mão: o Compose compila a API, cria o banco e, ao subir, o Flyway roda as migrations e cria as tabelas. Basta `docker compose up -d --build` (veja [Como executar](#como-executar)). |
+
 ## Situação do projeto
 
 | Parte | Situação |
@@ -196,8 +210,9 @@ Depois de mudar o código, rode `docker compose up -d --build` de novo para reco
 | Desenho | Completo: problema e regras neste README, modelo e contrato em `docs/` |
 | Estrutura | As 5 entidades têm migration, entidade, Repository, DTOs, Mapper, Service e Controller |
 | API e regras | As rotas das 5 entidades funcionam; RN01, RN02 e RN03 estão implementadas |
+| Carta-desafio C5 📦 Arca | Completa: Dockerfile e `docker-compose.yml` sobem a API e o banco com um só comando |
 
-**Ainda não funciona:** `PUT` e `DELETE`, que ficaram fora do escopo desta etapa.
+**Ainda não funciona:** `PUT` e `DELETE`, que ficaram fora do escopo do projeto.
 
 ## Documentação
 
